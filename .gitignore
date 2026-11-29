@@ -3,3 +3,7 @@ recordings/
 *.wav
 __pycache__/
 crash.log
+*.pyc
+*.bak*
+*.log
+*.tmp

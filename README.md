@@ -1,23 +1,38 @@
-# AirScan Hybrid Dashboard
+# AirScan Hybrid Pro (`airscan_hybrid`)
 
-A curses-based terminal interface for monitoring and controlling `rtl_airband` VHF/UHF aviation scanners with native C (`librtlsdr`) hardware discovery, live signal-to-noise (SNR) telemetry, frequency-tagged audio recordings, auto-pruning retention, and Single/Dual-SDR support.
+A lightweight Python `curses` terminal dashboard and supervisor for `rtl_airband` on Linux (Debian / Ubuntu / BunsenLabs), built for reliable multi-day AM aviation (Airband) monitoring with an RTL-SDR dongle.
 
-## Keyboard Shortcuts & Live Controls
+![AirScan Hybrid Pro](screenshot.png)
 
-| Key | Action | Description |
-| :--- | :--- | :--- |
-| **`↑` / `↓`** | **Select / Scroll** | Move the `>` cursor selector up and down through the channel list |
-| **`L` or `Space`** | **Lockout / Skip** | Toggle lockout on the selected frequency (skips birdies/spurs and reloads `rtl_airband`) |
-| **`+` or `=`** | **Squelch Up** | Increase Squelch SNR threshold by `+1.0 dB` and reload on the fly |
-| **`-` or `_`** | **Squelch Down** | Decrease Squelch SNR threshold by `-1.0 dB` and reload on the fly |
-| **`G`** *(Shift+g)* | **Gain Up** | Increase RF Gain by `+1.0 dB` and reload on the fly |
-| **`g`** *(lowercase)* | **Gain Down** | Decrease RF Gain by `-1.0 dB` and reload on the fly |
-| **`S`** | **Cycle Sort Mode** | Toggle table sorting between **Frequency**, **Most Hits**, and **Recent Activity** |
-| **`R`** | **Reset Hits** | Reset all channel hit counters (`#0`) for the current session |
-| **`Q`** | **Quit** | Cleanly terminate `rtl_airband`, close PTY streams, and exit |
+## What's New (Latest Updates)
 
-## Features
-* **Native C Hardware Probe (`dsp_engine.c` / `libengine.so`):** Queries `librtlsdr` directly via `ctypes` to verify connected RTL-SDR dongles and serial strings prior to launch.
-* **Live RF Tuning & Persistent Lockouts:** All Gain, Squelch, and Channel Lockout adjustments save automatically to `settings.json` and dynamically regenerate `rtl_airband.conf`.
-* **Automatic Frequency Deduplication:** Prevents `rtl_airband` from wasting tuner hops on duplicate entries in `channels.csv`.
-* **Per-Frequency Audio Recording & Auto-Pruning:** Records active voice traffic with `include_freq = true` and automatically prunes recordings older than `retention_hours`.
+- **1-Key Scan / Multichannel Mode Toggle (`[M]`):** Instantly switch between fast sequential Scan mode and zero-delay simultaneous Multichannel monitoring without editing config files.
+- **Per-Frequency Attenuator (`[A]`):** Adjust attenuation individually per frequency to tame strong local interference or overload without deafening weaker distant aircraft.
+- **In-App Add Frequency (`[N]`):** Add new aviation frequencies directly from inside the dashboard on the fly.
+- **Auto-Restart Watchdog:** Continuously monitors `rtl_airband` and restarts automatically if the SDR process stalls or drops during multi-day runs.
+- **Atomic Config & Memory Saves:** Writes state and frequency updates safely via atomic file replacement so power loss or crashes never corrupt your config.
+- **72-Hour Automated Housekeeping:** Automatically prunes old recordings and logs after 3 days so disk space stays clean during 24/7 operation.
+
+## Core Features
+
+- **DSP Simultaneous Monitoring:** Tracks multiple active aviation frequencies inside your RTL-SDR bandwidth slice using `rtl_airband`.
+- **Live Hit Tracking & Active Filtering:** Counts hits per channel, highlights active transmissions, and filters noisy channels.
+- **Auto-Resizing Terminal UI & Crash Logging:** Fits any terminal size and logs errors.
+
+## Installation & Running (Debian / Ubuntu / BunsenLabs)
+
+Requires `python3` (3.10+) and a working `rtl_airband` install with an RTL-SDR dongle.
+
+```bash
+git clone https://[github.com/UPMI-Scanner/airscan_hybrid.git](https://github.com/UPMI-Scanner/airscan_hybrid.git)
+cd airscan_hybrid
+chmod +x hybrid_ui.py
+./hybrid_ui.py
+```
+
+### Quick Controls
+
+- **`[M]`** — Toggle Scan vs. Multichannel mode
+- **`[A]`** — Toggle/adjust per-frequency attenuator
+- **`[N]`** — Add a new frequency in-app
+- **`[Q]`** — Cleanly stop `rtl_airband` and exit
