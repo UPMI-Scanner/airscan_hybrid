@@ -24,7 +24,7 @@ A lightweight Python `curses` terminal dashboard and supervisor for `rtl_airband
 Requires `python3` (3.10+) and a working `rtl_airband` install with an RTL-SDR dongle.
 
 ```bash
-git clone https://[github.com/UPMI-Scanner/airscan_hybrid.git](https://github.com/UPMI-Scanner/airscan_hybrid.git)
+git clone https://github.com/UPMI-Scanner/airscan_hybrid.git
 cd airscan_hybrid
 chmod +x hybrid_ui.py
 ./hybrid_ui.py
