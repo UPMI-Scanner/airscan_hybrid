@@ -1,23 +1,19 @@
 # AirScan Hybrid Pro (`airscan_hybrid`)
 
-A lightweight Python `curses` terminal dashboard and supervisor for `rtl_airband` on Linux (Debian / Ubuntu / BunsenLabs), built for reliable multi-day AM aviation (Airband) monitoring with an RTL-SDR dongle.
+A lightweight Python `curses` terminal dashboard and supervisor for `rtl_airband` on Linux (Debian / Ubuntu / BunsenLabs), built for reliable multi-day AM aviation (Airband) monitoring with single or dual RTL-SDR dongles.
 
 ![AirScan Hybrid Pro](screenshot.png)
 
-## What's New (Latest Updates)
+## Features
 
-- **1-Key Scan / Multichannel Mode Toggle (`[M]`):** Instantly switch between fast sequential Scan mode and zero-delay simultaneous Multichannel monitoring without editing config files.
-- **Per-Frequency Attenuator (`[A]`):** Adjust attenuation individually per frequency to tame strong local interference or overload without deafening weaker distant aircraft.
-- **In-App Add Frequency (`[N]`):** Add new aviation frequencies directly from inside the dashboard on the fly.
-- **Auto-Restart Watchdog:** Continuously monitors `rtl_airband` and restarts automatically if the SDR process stalls or drops during multi-day runs.
-- **Atomic Config & Memory Saves:** Writes state and frequency updates safely via atomic file replacement so power loss or crashes never corrupt your config.
-- **72-Hour Automated Housekeeping:** Automatically prunes old recordings and logs after 3 days so disk space stays clean during 24/7 operation.
-
-## Core Features
-
-- **DSP Simultaneous Monitoring:** Tracks multiple active aviation frequencies inside your RTL-SDR bandwidth slice using `rtl_airband`.
-- **Live Hit Tracking & Active Filtering:** Counts hits per channel, highlights active transmissions, and filters noisy channels.
-- **Auto-Resizing Terminal UI & Crash Logging:** Fits any terminal size and logs errors.
+- **1-Key Scan / Multichannel Mode Toggle (`[M]`):** Switch between fast sequential Scan mode and zero-delay simultaneous Multichannel monitoring without editing config files.
+- **Per-Frequency Attenuator (`[A]`):** Cycle per-channel SNR squelch attenuation (`OFF`, `+6 dB`, `+12 dB`, `+18 dB`) to tame local interference without deafening distant aircraft.
+- **In-App Channel Management (`[N]` / `[D]` / `[L]`):** Add new frequencies, delete channels with confirmation, or toggle channel lockouts directly from the dashboard.
+- **Live RF Gain & Squelch Tuning (`[G/g]` / `[+/-]`):** Adjust base squelch SNR threshold and RF gain on the fly with instant atomic config rebuild and reload.
+- **Watchdog with Exponential Backoff:** Continuously supervises `rtl_airband` (`-f -e`), surfaces backend errors directly in the status log, and restarts automatically with backoff if the SDR drops.
+- **Atomic Config & Settings Persistence:** Writes `settings.json`, `rtl_airband.conf`, and `channels.csv` updates via `fsync` + atomic replace so power loss or crashes never corrupt files.
+- **Automated Recording Housekeeping:** Periodically prunes old recordings based on `retention_hours` in `settings.json` (default: 72 hours; `0` disables).
+- **Live Hit Tracking, SNR Meters & Sorting (`[S]`):** Tracks session hits, last-active timestamps, live SNR bars, and keeps cursor selection pinned to the chosen channel across live re-sorting.
 
 ## Installation & Running (Debian / Ubuntu / BunsenLabs)
 
@@ -30,9 +26,36 @@ chmod +x hybrid_ui.py
 ./hybrid_ui.py
 ```
 
-### Quick Controls
+### CLI Options
 
+- `./hybrid_ui.py --check-config` — Validate `settings.json` and `channels.csv`, generate `rtl_airband.conf`, and exit.
+- `./hybrid_ui.py --no-resize` — Launch without sending the terminal resize escape sequence.
+- `./hybrid_ui.py --version` — Display version and exit.
+
+### Controls
+
+- **`[↑/↓]` / `[PgUp/PgDn]` / `[Home/End]`** — Navigate channel list
+- **`[N]`** — Add a new frequency to `channels.csv`
+- **`[D]`** — Delete the selected frequency (with confirmation)
 - **`[M]`** — Toggle Scan vs. Multichannel mode
-- **`[A]`** — Toggle/adjust per-frequency attenuator
-- **`[N]`** — Add a new frequency in-app
+- **`[A]`** — Cycle per-frequency attenuator (`OFF` / `+6` / `+12` / `+18 dB`)
+- **`[L]`** or **`[Space]`** — Toggle channel lockout/skip
+- **`[S]`** — Cycle sort order (`Freq` / `Hits` / `Recent`)
+- **`[+]` / `[-]`** — Adjust base squelch SNR threshold (`±1.0 dB`)
+- **`[G]` / `[g]`** — Adjust RF gain (`±1.0 dB`)
+- **`[R]`** — Reset session hit counters
 - **`[Q]`** — Cleanly stop `rtl_airband` and exit
+
+## Testing & Building `libengine.so`
+
+Run the automated test suite (no SDR hardware required):
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Rebuild the optional C RTL-SDR probe library (`libengine.so`, requires `librtlsdr-dev`):
+
+```bash
+gcc -Wall -Wextra -Werror -O2 -fPIC -shared -o libengine.so dsp_engine.c -lrtlsdr
+```
