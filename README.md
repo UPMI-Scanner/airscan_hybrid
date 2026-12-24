@@ -2,7 +2,11 @@
 
 A lightweight Python `curses` terminal dashboard and supervisor for `rtl_airband` on Linux (Debian / Ubuntu / BunsenLabs), built for reliable multi-day AM aviation (Airband) monitoring with single or dual RTL-SDR dongles.
 
-![AirScan Hybrid Pro](screenshot.png)
+![AirScan Hybrid Pro — Midnight Glass](screenshot.png)
+
+*Live-preview Theme Studio (`[T]`) over the ATC Radar theme:*
+
+![AirScan Hybrid Pro — Theme Studio](screenshot_themes.png)
 
 ## Features
 
@@ -14,6 +18,7 @@ A lightweight Python `curses` terminal dashboard and supervisor for `rtl_airband
 - **Atomic Config & Settings Persistence:** Writes `settings.json`, `rtl_airband.conf`, and `channels.csv` updates via `fsync` + atomic replace so power loss or crashes never corrupt files.
 - **Automated Recording Housekeeping:** Periodically prunes old recordings based on `retention_hours` in `settings.json` (default: 72 hours; `0` disables).
 - **Live Hit Tracking, SNR Meters & Sorting (`[S]`):** Tracks session hits, last-active timestamps, live SNR bars, and keeps cursor selection pinned to the chosen channel across live re-sorting.
+- **Terminal Themes & Live Theme Studio (`[t]` / `[T]`):** 7 built-in 256-color themes (with automatic 8-color fallback) — `classic`, `radar`, `cockpit`, `midnight`, `cyber`, `nord`, and `high_contrast` — each with custom palettes, dividers, and SNR meter styles. Press `[t]` to cycle instantly or `[T]` to open the live-preview Theme Studio without interrupting `rtl_airband`.
 
 ## Installation & Running (Debian / Ubuntu / BunsenLabs)
 
@@ -30,6 +35,8 @@ chmod +x hybrid_ui.py
 
 - `./hybrid_ui.py --check-config` — Validate `settings.json` and `channels.csv`, generate `rtl_airband.conf`, and exit.
 - `./hybrid_ui.py --no-resize` — Launch without sending the terminal resize escape sequence.
+- `./hybrid_ui.py --theme <name>` — Launch directly with a specific theme (e.g. `radar`, `cockpit`, `midnight`, `cyber`, `nord`, `high_contrast`, `classic`).
+- `./hybrid_ui.py --list-themes` — Print all available themes and exit.
 - `./hybrid_ui.py --version` — Display version and exit.
 
 ### Controls
@@ -41,6 +48,8 @@ chmod +x hybrid_ui.py
 - **`[A]`** — Cycle per-frequency attenuator (`OFF` / `+6` / `+12` / `+18 dB`)
 - **`[L]`** or **`[Space]`** — Toggle channel lockout/skip
 - **`[S]`** — Cycle sort order (`Freq` / `Hits` / `Recent`)
+- **`[t]`** — Cycle to the next terminal theme (instant, no SDR reload)
+- **`[T]`** — Open the live-preview Theme Studio (`↑/↓` preview, `1-7` jump, `Enter` apply, `Esc` cancel)
 - **`[+]` / `[-]`** — Adjust base squelch SNR threshold (`±1.0 dB`)
 - **`[G]` / `[g]`** — Adjust RF gain (`±1.0 dB`)
 - **`[R]`** — Reset session hit counters

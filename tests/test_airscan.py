@@ -536,6 +536,167 @@ class TestSupervisorPTYAndBackoff(TempWorkspaceMixin, unittest.TestCase):
         self.assertIn("VOICE/REC", screen_text)
 
 
+class TestThemes(TempWorkspaceMixin, unittest.TestCase):
+    def test_theme_normalization_and_cycling(self) -> None:
+        self.assertEqual(app.normalize_theme_key("radar"), "radar")
+        self.assertEqual(app.normalize_theme_key("  HIGH-CONTRAST "), "high_contrast")
+        self.assertEqual(app.normalize_theme_key("unknown_theme"), app.DEFAULT_THEME)
+        self.assertEqual(app.normalize_theme_key(None), app.DEFAULT_THEME)
+
+        cur = app.THEME_ORDER[0]
+        seen = [cur]
+        for _ in range(len(app.THEME_ORDER)):
+            cur = app.cycle_theme_key(cur, 1)
+            seen.append(cur)
+        self.assertEqual(seen[0], seen[-1])
+        self.assertEqual(len(set(seen)), len(app.THEME_ORDER))
+
+    def test_all_themes_define_complete_256_and_8_color_palettes(self) -> None:
+        expected_pairs = set(range(app.PAIR_BASE, app.PAIR_SEL_ALERT + 1))
+        for key in app.THEME_ORDER:
+            th = app.THEMES[key]
+            self.assertEqual(th.key, key)
+            self.assertTrue(th.name and th.description)
+            self.assertEqual(set(th.palette_256.keys()), expected_pairs)
+            self.assertEqual(set(th.palette_8.keys()), expected_pairs)
+            for fg, bg in th.palette_256.values():
+                self.assertTrue(-1 <= fg <= 255, f"{key} invalid 256 fg {fg}")
+                self.assertTrue(-1 <= bg <= 255, f"{key} invalid 256 bg {bg}")
+            for fg, bg in th.palette_8.values():
+                self.assertTrue(-1 <= fg <= 7, f"{key} invalid 8-color fg {fg}")
+                self.assertTrue(-1 <= bg <= 7, f"{key} invalid 8-color bg {bg}")
+
+    def test_settings_persists_valid_theme_and_sanitizes_invalid(self) -> None:
+        with open(app.SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump({"theme": "Midnight"}, f)
+        s = app.load_settings()
+        self.assertEqual(s["theme"], "midnight")
+
+        with open(app.SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump({"theme": "nonexistent"}, f)
+        s2 = app.load_settings()
+        self.assertEqual(s2["theme"], app.DEFAULT_THEME)
+
+    def test_snr_meter_custom_theme_glyphs(self) -> None:
+        self.assertEqual(app.compute_snr_meter("--", "--", "■", "·"), ("-- dB", "········", -1.0))
+        self.assertEqual(app.compute_snr_meter("-20", "-52", "▰", "▱"), ("32 dB", "▰▰▰▰▰▰▰▰", 32.0))
+
+    def test_cli_list_themes_and_invalid_theme_flag(self) -> None:
+        res_list = subprocess.run(
+            [sys.executable, os.path.join(ROOT_DIR, "hybrid_ui.py"), "--list-themes"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        self.assertEqual(res_list.returncode, 0)
+        for tk in app.THEME_ORDER:
+            self.assertIn(tk, res_list.stdout)
+
+        res_bad = subprocess.run(
+            [sys.executable, os.path.join(ROOT_DIR, "hybrid_ui.py"), "--theme", "does_not_exist"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        self.assertEqual(res_bad.returncode, 1)
+        self.assertIn("Unknown theme", res_bad.stderr)
+
+    def test_curses_ui_theme_cycle_and_theme_studio_pty(self) -> None:
+        import fcntl
+        import pty
+        import select
+        import struct
+        import termios
+
+        fake_bin_dir = os.path.join(self.tmp, "bin")
+        os.makedirs(fake_bin_dir)
+        mock_airband = os.path.join(fake_bin_dir, "rtl_airband")
+        with open(mock_airband, "w", encoding="utf-8") as f:
+            f.write(
+                "#!/bin/sh\n"
+                "while true; do\n"
+                "  printf ' -28/-52* 122.800 \\n'\n"
+                "  sleep 0.1\n"
+                "done\n"
+            )
+        os.chmod(mock_airband, os.stat(mock_airband).st_mode | stat.S_IEXEC)
+
+        ui_copy = os.path.join(self.tmp, "hybrid_ui.py")
+        shutil.copy2(os.path.join(ROOT_DIR, "hybrid_ui.py"), ui_copy)
+        with open(os.path.join(self.tmp, "channels.csv"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("Frequency,Name\n122.800,Baraga/Local\n122.700,Houghton CTAF\n")
+
+        m_fd, s_fd = pty.openpty()
+        fcntl.ioctl(s_fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 100, 0, 0))
+        env = os.environ.copy()
+        env["TERM"] = "xterm-256color"
+        env["PATH"] = fake_bin_dir + os.pathsep + env.get("PATH", "")
+
+        proc = subprocess.Popen(
+            [sys.executable, ui_copy, "--no-resize", "--theme", "radar"],
+            stdin=s_fd,
+            stdout=s_fd,
+            stderr=s_fd,
+            env=env,
+            close_fds=True,
+        )
+        os.close(s_fd)
+        captured = bytearray()
+        stage = 0
+        try:
+            deadline = time.time() + 5.0
+            while time.time() < deadline:
+                r, _, _ = select.select([m_fd], [], [], 0.1)
+                if r:
+                    try:
+                        data = os.read(m_fd, 4096)
+                        if not data:
+                            break
+                        captured.extend(data)
+                    except OSError:
+                        break
+                if stage == 0 and b"ATC Radar" in captured:
+                    # Cycle once: radar -> cockpit
+                    os.write(m_fd, b"t")
+                    stage = 1
+                elif stage == 1 and b"Cockpit Amber" in captured:
+                    # Open Theme Studio
+                    os.write(m_fd, b"T")
+                    stage = 2
+                elif stage == 2 and b"THEME STUDIO" in captured:
+                    # Preview theme 5 (Synthwave) and cancel with Esc -> reverts to cockpit
+                    os.write(m_fd, b"5\x1b")
+                    stage = 3
+                elif stage == 3 and b"Theme picker cancelled" in captured:
+                    # Re-open Theme Studio, pick theme 4 (Midnight Glass), apply with Enter, then quit
+                    os.write(m_fd, b"T")
+                    stage = 4
+                elif stage == 4 and b"THEME STUDIO" in captured.split(b"Theme picker cancelled", 1)[-1]:
+                    os.write(m_fd, b"4\r")
+                    stage = 5
+                elif stage == 5 and b"Theme saved: Midnight Glass" in captured:
+                    os.write(m_fd, b"q")
+                    stage = 6
+                if proc.poll() is not None:
+                    break
+            if proc.poll() is None:
+                os.write(m_fd, b"q")
+                proc.wait(timeout=3.0)
+        finally:
+            os.close(m_fd)
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=2.0)
+
+        screen_text = captured.decode("utf-8", "ignore")
+        self.assertEqual(proc.returncode, 0, f"UI exited with {proc.returncode}; tail: {screen_text[-300:]}")
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "crash.log")))
+        self.assertEqual(stage, 6, f"Did not reach final stage (stage={stage})")
+        with open(os.path.join(self.tmp, "settings.json"), "r", encoding="utf-8") as sf:
+            saved = json.load(sf)
+        self.assertEqual(saved["theme"], "midnight")
+
+
 class TestCLibEngine(unittest.TestCase):
     def test_libengine_exports_and_bounds_safety(self) -> None:
         so_path = os.path.join(ROOT_DIR, "libengine.so")
